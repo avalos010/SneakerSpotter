@@ -10,6 +10,9 @@
 .card-item--button-container { display: flex; flex-direction: column; gap: 7px; width: 100%; }
 .card-item--price--container { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 12px; }
 .card-item--price--container p { margin: 0; color: #514d49; font-size: 12px; line-height: 1.4; }
+.seller-price-loading { display: block; width: min(76px, 72%); height: 11px; border-radius: 8px; background: linear-gradient(100deg, #eee9e3 30%, #faf8f5 50%, #eee9e3 70%); background-size: 200% 100%; animation: seller-price-shimmer 1.4s ease-in-out infinite; }
+@keyframes seller-price-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .seller-price-loading { animation: none; background: #eee9e3; } }
 .card-item--price--container .btn { min-width: 0; margin: 0; padding: 10px 8px; font-size: 12px; line-height: 1.3; }
 .seller-name { padding: 10px; text-align: center; font-size: 12px; font-weight: bold; }
 .compare-sizes { display: flex; justify-content: space-between; margin: 18px 8px 6px; padding: 13px 0; border: 0; border-top: 1px solid #e8e2dc; background: transparent; color: #24211e; font-size: 12px; }

@@ -70,7 +70,6 @@ function SneakerDetails({ styleID, preview }: { styleID: string; preview?: Sneak
                 </label>
               )}
               <SellerOffers sneaker={data} size={size} pendingSellers={pendingSellers} />
-              {isLoading && <p className="sneaker-details--notice" role="status">Loading seller prices…</p>}
               {failedSellers.length > 0 && (
                 <p className="sneaker-details--notice" role="status">Some prices could not be refreshed for {failedSellers.map(sellerName).join(", ")}.</p>
               )}

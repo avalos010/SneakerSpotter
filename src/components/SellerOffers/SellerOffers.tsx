@@ -19,7 +19,7 @@ export default function SellerOffers({ sneaker, size = "", pendingSellers }: Sel
           <p data-cy="sneaker-price">
             {seller.price !== undefined && `${size ? "" : "From "}${formatPrice(seller.price)}`}
             {seller.price === undefined && (pendingSellers.includes(seller.key)
-              ? "Checking price…"
+              ? <span className="seller-price-loading" role="status" aria-label={`Checking ${seller.name} price`} />
               : size ? "Price unavailable for this size" : "Price unavailable")}
           </p>
           {seller.url ? (

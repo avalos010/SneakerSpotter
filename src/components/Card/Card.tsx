@@ -26,7 +26,6 @@ function Card({ sneaker, priceSellers }: CardProps) {
       <div className="card-heading"><span>{sneaker.brand || "SNEAKER SPOTTER"}</span><h3>{sneaker.shoeName}</h3>{sneaker.styleID && <p>{sneaker.styleID}</p>}</div>
       <div className="card-sellers">
         <SellerOffers sneaker={data ?? sneaker} pendingSellers={pendingSellers} />
-        {pendingSellers.length > 0 && <p role="status">Loading seller prices…</p>}
       </div>
       {sneaker.styleID && (
         <Link className="btn compare-sizes" to={`/sneaker/${encodeURIComponent(sneaker.styleID)}`} state={{ sneaker: data ?? sneaker }}>
