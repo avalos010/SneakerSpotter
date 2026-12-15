@@ -1,7 +1,5 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
-import axios from "axios";
 import { useEffect } from "react";
-import { useLocation, useMatch } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import type { Sneaker } from "../types/sneaker";
 import { getPageMetadata } from "./metadata";
 
@@ -15,12 +13,9 @@ function setMeta(attribute: "name" | "property", key: string, content: string) {
   element.content = content;
 }
 
-export default function Seo() {
+export default function Seo({ product, notFound }: { product?: Sneaker; notFound?: boolean }) {
   const { pathname } = useLocation();
-  const match = useMatch("/sneaker/:styleID");
-  const { data, error } = useQuery<Sneaker>({ queryKey: ["sneakerPrices", match?.params.styleID], queryFn: skipToken });
-  const missing = axios.isAxiosError(error) && error.response?.status === 404;
-  const metadata = getPageMetadata(pathname, match ? data : undefined, missing);
+  const metadata = getPageMetadata(pathname, product, notFound);
   const structuredData = metadata.structuredData ? JSON.stringify(metadata.structuredData).replace(/</g, "\\u003c") : "";
 
   useEffect(() => {

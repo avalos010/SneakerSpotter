@@ -34,6 +34,25 @@ const detailedSneaker: Sneaker = {
   },
 };
 
+const sellerPricesRoute = "**/id/*/prices/*";
+
+function sellerResponse(product: Sneaker, seller: string): Sneaker {
+  return {
+    ...product,
+    resellLinks: { goat: product.resellLinks?.goat, [seller]: product.resellLinks?.[seller] },
+    lowestResellPrice: { [seller]: product.lowestResellPrice?.[seller] },
+    resellPrices: { [seller]: product.resellPrices?.[seller] },
+    providerErrors: product.providerErrors?.filter((error) => error.provider === seller),
+  };
+}
+
+function stubSellerPrices(product: Sneaker, delay = 0) {
+  cy.intercept("GET", sellerPricesRoute, (request) => {
+    const seller = new URL(request.url).pathname.split("/").pop() ?? "";
+    request.reply({ body: sellerResponse(product, seller), delay });
+  }).as("sellerPrices");
+}
+
 describe("Sneakers", () => {
   beforeEach(() => {
     cy.intercept(popularRoute, {
@@ -42,8 +61,7 @@ describe("Sneakers", () => {
     cy.intercept("GET", "**/search/*", {
       body: [sneaker],
     }).as("searchSneakers");
-    cy.intercept("GET", "**/id/*/prices", { body: detailedSneaker }).as("sneakerPrices");
-    cy.intercept("GET", "**/id/*/prices/*", { body: sneaker }).as("sellerPrices");
+    stubSellerPrices(detailedSneaker);
   });
 
   it("loads the home page and navigates to popular sneakers", () => {
@@ -76,7 +94,6 @@ describe("Sneakers", () => {
     cy.title().should("contain", "Popular Sneakers");
     cy.get('link[rel="canonical"]').should("have.attr", "href", "https://jazzy-crepe-f479cc.netlify.app/popular");
     cy.contains("a", "Compare sizes").first().click();
-    cy.wait("@sneakerPrices");
     cy.title().should("contain", sneaker.shoeName);
     cy.get('meta[property="og:url"]').should("have.attr", "content", "https://jazzy-crepe-f479cc.netlify.app/sneaker/HQ7978-001");
     cy.get('script[data-seo-jsonld]').should(($script) => {
@@ -91,7 +108,7 @@ describe("Sneakers", () => {
   });
 
   it("marks a missing sneaker as noindex", () => {
-    cy.intercept("GET", "**/id/*/prices", { statusCode: 404, body: { error: "Product Not Found" } });
+    cy.intercept("GET", sellerPricesRoute, { statusCode: 404, body: { error: "Product Not Found" } });
     cy.visit("/sneaker/missing");
     cy.contains('[role="alert"]', "Product Not Found").should("be.visible");
     cy.get('meta[name="robots"]').should("have.attr", "content", "noindex, follow");
@@ -108,11 +125,11 @@ describe("Sneakers", () => {
   });
 
   it("shows detail placeholders while seller prices load", () => {
-    cy.intercept("GET", "**/id/*/prices", { delay: 1200, body: detailedSneaker }).as("slowPrices");
+    stubSellerPrices(detailedSneaker, 1200);
     cy.visit("/sneaker/HQ7978-001");
     cy.get('[data-cy="details-skeleton"]').should("be.visible").and("have.attr", "role", "status");
     cy.contains("We scrape sneaker sites for live prices.").should("be.visible");
-    cy.wait("@slowPrices");
+    cy.wait("@sellerPrices");
     cy.get('[data-cy="details-skeleton"]').should("not.exist");
     cy.get('[data-cy="size-price-table"] table').should("be.visible");
   });
@@ -128,6 +145,13 @@ describe("Sneakers", () => {
     cy.contains("a", "Flight Club").should("have.attr", "href", sneaker.resellLinks?.flightClub);
     cy.contains("a", "Stadium Goods").should("have.attr", "href", sneaker.resellLinks?.stadiumGoods);
     cy.contains("a", "StockX").should("not.exist");
+  });
+
+  it("fills GOAT and Flight Club prices when Popular returns only their links", () => {
+    cy.intercept(popularRoute, { body: [{ ...sneaker, lowestResellPrice: { stadiumGoods: 160 } }] });
+    cy.visit("/popular");
+    cy.contains('[data-cy="seller-offer"]', "GOAT").should("contain", "From $135");
+    cy.contains('[data-cy="seller-offer"]', "Flight Club").should("contain", "From $150");
   });
 
   it("renders catalog rows in batches and provides a load-more fallback", () => {
@@ -161,11 +185,11 @@ describe("Sneakers", () => {
     cy.contains("h1", "NIKE").should("be.visible");
     cy.get('[data-cy="sneaker-price"]').should("be.visible");
     cy.get('[data-cy="sneaker-image"]').should("be.visible");
-    cy.get('[data-cy="seller-offer"]').should("have.length", 3);
+    cy.get('[data-cy="seller-offer"]').should("have.length", 4);
   });
 
   it("shows an available seller before a slow seller finishes", () => {
-    cy.intercept("GET", "**/id/*/prices/stockX", { delay: 3000, body: detailedSneaker }).as("slowSeller");
+    cy.intercept("GET", "**/id/*/prices/stockX", { delay: 3000, body: sellerResponse(detailedSneaker, "stockX") }).as("slowSeller");
     cy.visit("/sneakers/nike");
     cy.contains('[data-cy="seller-offer"]', "GOAT").should("contain", "From $135");
     cy.contains("Loading seller prices…").should("be.visible");
@@ -223,6 +247,9 @@ describe("Sneakers", () => {
         resellPrices: { stockX: {} },
       }],
     });
+    cy.intercept("GET", "**/id/*/prices/flightClub", {
+      body: sellerResponse({ ...sneaker, lowestResellPrice: {} }, "flightClub"),
+    });
     cy.visit("/popular");
     cy.get('[data-cy="seller-offer"]').should("have.length", 3);
     cy.contains('[data-cy="seller-offer"]', "Flight Club").within(() => {
@@ -236,7 +263,7 @@ describe("Sneakers", () => {
   it("opens all four sellers' detailed prices and compares the selected size", () => {
     cy.visit("/popular");
     cy.contains("a", "Compare sizes").click();
-    cy.wait("@sneakerPrices").its("request.url").should("include", "/id/HQ7978-001/prices");
+    cy.location("pathname").should("eq", "/sneaker/HQ7978-001");
     cy.get('[data-cy="seller-offer"]').should("have.length", 4);
     cy.contains("a", "StockX").should("have.attr", "href", detailedSneaker.resellLinks?.stockX);
     cy.contains("A sneaker for comparing sellers.").should("be.visible");
@@ -249,17 +276,26 @@ describe("Sneakers", () => {
     cy.contains('[data-cy="seller-offer"]', "StockX").should("contain", "From $120");
   });
 
-  it("keeps available seller prices when a provider fails", () => {
-    cy.intercept("GET", "**/id/*/prices", {
-      body: {
+  it("shows size prices while Flight Club is pending and keeps its link when the lookup fails", () => {
+    cy.intercept("GET", "**/id/*/prices/flightClub", {
+      delay: 2500,
+      body: sellerResponse({
         ...sneaker,
-        resellPrices: { goat: { "8": 135 } },
-        providerErrors: [{ provider: "stockX", operation: "prices", message: "Provider unavailable" }],
-      },
-    });
+        lowestResellPrice: {},
+        providerErrors: [{ provider: "flightClub", operation: "prices", message: "HTTP 403" }],
+      }, "flightClub"),
+    }).as("slowFlightClub");
     cy.visit("/sneaker/HQ7978-001");
-    cy.contains('[role="status"]', "StockX").should("be.visible");
-    cy.contains('[data-cy="seller-offer"]', "GOAT").should("contain", "From $135");
+    cy.contains('[role="status"]', "Loading seller prices").should("be.visible");
+    cy.get('tr[data-size="8"] td[data-seller="goat"]').should("have.text", "$135");
+    cy.get("select").select("9");
+    cy.wait("@slowFlightClub");
+    cy.get("select").should("have.value", "9");
+    cy.contains('[role="status"]', "Flight Club").should("be.visible");
+    cy.contains('[data-cy="seller-offer"]', "Flight Club").within(() => {
+      cy.contains("Price unavailable for this size").should("be.visible");
+      cy.get("a").should("have.attr", "href", sneaker.resellLinks?.flightClub);
+    });
   });
 
   it("shows a retry action for API errors", () => {
@@ -272,7 +308,7 @@ describe("Sneakers", () => {
   });
 
   it("shows a product-not-found page for missing detailed prices", () => {
-    cy.intercept("GET", "**/id/*/prices", { statusCode: 404, body: { error: "Product Not Found" } });
+    cy.intercept("GET", sellerPricesRoute, { statusCode: 404, body: { error: "Product Not Found" } });
     cy.visit("/sneaker/missing");
     cy.contains('[role="alert"]', "Product Not Found").should("be.visible");
   });
@@ -310,15 +346,11 @@ describe("Sneakers", () => {
   });
 
   it("handles a table with one size or no available size prices", () => {
-    cy.intercept("GET", "**/id/*/prices", {
-      body: { ...sneaker, resellPrices: { goat: { "8": 135 } } },
-    });
+    stubSellerPrices({ ...sneaker, resellPrices: { goat: { "8": 135 } } });
     cy.visit("/sneaker/HQ7978-001");
     cy.get('[data-cy="size-price-table"] tbody tr').should("have.length", 1);
     cy.get('tr[data-size="8"] td[data-seller="goat"]').should("have.text", "$135");
-    cy.intercept("GET", "**/id/*/prices", {
-      body: { ...sneaker, resellPrices: {} },
-    });
+    stubSellerPrices(sneaker);
     cy.reload();
     cy.contains("Size prices aren’t available for this sneaker yet.").should("be.visible");
     cy.get('[data-cy="size-price-table"] table').should("not.exist");

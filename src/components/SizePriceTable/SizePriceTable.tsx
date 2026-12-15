@@ -8,9 +8,10 @@ interface SizePriceTableProps {
   sizes: string[];
   selectedSize: string;
   onSelectSize: (size: string) => void;
+  pendingSellers: readonly string[];
 }
 
-export default function SizePriceTable({ sneaker, sizes, selectedSize, onSelectSize }: SizePriceTableProps) {
+export default function SizePriceTable({ sneaker, sizes, selectedSize, onSelectSize, pendingSellers }: SizePriceTableProps) {
   const titleId = useId();
   const sellers = getSellers(sneaker);
 
@@ -54,10 +55,15 @@ export default function SizePriceTable({ sneaker, sizes, selectedSize, onSelectS
                         const price = sneaker.resellPrices?.[seller.key]?.[size];
                         const available = validPrice(price);
                         const best = available && price === lowest;
+                        const pending = pendingSellers.includes(seller.key);
 
                         return (
                           <td key={seller.key} data-seller={seller.key} className={best ? "size-price-table--lowest" : undefined} title={best ? "Lowest price for this size" : undefined}>
-                            {available ? formatPrice(price) : <span className="size-price-table--unavailable" aria-label="Price unavailable">—</span>}
+                            {available ? formatPrice(price) : (
+                              <span className="size-price-table--unavailable" aria-label={pending ? "Checking price" : "Price unavailable"}>
+                                {pending ? "…" : "—"}
+                              </span>
+                            )}
                           </td>
                         );
                       })}
@@ -69,7 +75,7 @@ export default function SizePriceTable({ sneaker, sizes, selectedSize, onSelectS
           </div>
         </>
       ) : (
-        <p className="size-price-table--empty">Size prices aren’t available for this sneaker yet.</p>
+        <p className="size-price-table--empty">{pendingSellers.length ? "Checking size prices…" : "Size prices aren’t available for this sneaker yet."}</p>
       )}
     </section>
   );

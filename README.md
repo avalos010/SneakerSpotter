@@ -25,10 +25,10 @@ and start the API on port 4000. Restart Vite after changing `VITE_API_URL`. For 
 variable to the deployed API URL, including its `/.netlify/functions/api` prefix
 if applicable. Without it, the app uses the original Netlify API URL.
 
-Popular and search cards show every seller returned by the API, including GOAT,
-Flight Club, Stadium Goods, and StockX. A seller without a price still has its
-product link. “Compare sizes” opens `/sneaker/:styleID`, which requests
-`/id/:styleID/prices` and displays the product details and seller prices by size.
+Popular cards fetch GOAT and Flight Club prices as the cards appear. Search cards
+request prices from all supported sellers. “Compare sizes” opens `/sneaker/:styleID`
+and shows each seller’s prices by size as its `/id/:styleID/prices/:seller` request
+completes. A seller with a known product link keeps that link when a quote is unavailable.
 Prices labeled “From” are the lowest across sizes; selecting a size shows only
 that size's prices. Missing prices and provider failures are displayed without
 substituting prices from another size or seller.

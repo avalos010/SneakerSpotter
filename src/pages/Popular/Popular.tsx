@@ -2,6 +2,9 @@ import "./popular.css";
 import usePopularSneakers from "../../hooks/usePopularSneakers";
 import SneakerGrid from "../../components/SneakerGrid/SneakerGrid";
 import { CatalogSkeleton } from "../../components/Skeleton/Skeleton";
+
+const priceSellers = ["goat", "flightClub"] as const;
+
 function Popular() {
   const { data, isLoading, isError, refetch } = usePopularSneakers();
 
@@ -15,7 +18,7 @@ function Popular() {
           <button onClick={() => void refetch()}>Try again</button>
         </div>
       )}
-      {!isLoading && data && <SneakerGrid sneakers={data} />}
+      {!isLoading && data && <SneakerGrid sneakers={data} priceSellers={priceSellers} />}
     </div>
   );
 }

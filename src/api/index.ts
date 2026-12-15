@@ -25,18 +25,12 @@ export async function searchSneakers(query: string) {
   }
 }
 
-export type SellerKey = "goat" | "flightClub" | "stadiumGoods" | "stockX" | "klekt";
+export const sellerKeys = ["goat", "flightClub", "stadiumGoods", "stockX", "klekt"] as const;
+export type SellerKey = typeof sellerKeys[number];
 
 export async function getSellerPrices(styleID: string, seller: SellerKey) {
   const res = await api.get<Sneaker>(
     `/id/${encodeURIComponent(styleID)}/prices/${seller}`,
-  );
-  return res.data;
-}
-
-export async function getSneakerPrices(styleID: string) {
-  const res = await api.get<Sneaker>(
-    `/id/${encodeURIComponent(styleID)}/prices`,
   );
   return res.data;
 }

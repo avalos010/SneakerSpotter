@@ -1,4 +1,5 @@
 import { useParams } from "react-router-dom";
+import { sellerKeys } from "../../api";
 import useSearchSneakers from "../../hooks/useSearchSneakers";
 import SneakerGrid from "../../components/SneakerGrid/SneakerGrid";
 import { CatalogSkeleton } from "../../components/Skeleton/Skeleton";
@@ -19,7 +20,7 @@ function Sneakers() {
       )}
       {data && !Array.isArray(data) && data.error && <h3>Product Not Found</h3>}
       {Array.isArray(data) && data.length === 0 && <h3>Product Not Found</h3>}
-      {!isLoading && Array.isArray(data) && <SneakerGrid key={brand} sneakers={data} loadPrices />}
+      {!isLoading && Array.isArray(data) && <SneakerGrid key={brand} sneakers={data} priceSellers={sellerKeys} />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import "./App.css";
 import Nav from "./components/Nav/Nav";
 import { useEffect, useLayoutEffect, useState } from "react";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Route, Routes, useLocation, useMatch } from "react-router-dom";
 import Home from "./pages/Home/Home";
 import Popular from "./pages/Popular/Popular";
 import Sneakers from "./pages/Sneakers/Sneakers";
@@ -22,6 +22,7 @@ function initialTheme(): Theme {
 
 function App() {
   const { pathname } = useLocation();
+  const sneakerRoute = useMatch("/sneaker/:styleID");
   const [theme, setTheme] = useState<Theme>(initialTheme);
 
   useLayoutEffect(() => {
@@ -36,7 +37,7 @@ function App() {
 
   return (
     <div className="app">
-      <Seo />
+      {!sneakerRoute && <Seo />}
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Nav theme={theme} onToggleTheme={() => setTheme((current) => current === "light" ? "dark" : "light")} />
       <main id="main-content" tabIndex={-1}><Routes>

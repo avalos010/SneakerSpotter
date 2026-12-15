@@ -1,43 +1,18 @@
 import { Link } from "react-router-dom";
-import { skipToken, useQueries } from "@tanstack/react-query";
-import { getSellerPrices, type SellerKey } from "../../api";
+import type { SellerKey } from "../../api";
+import useSellerPrices from "../../hooks/useSellerPrices";
 import type { Sneaker } from "../../types/sneaker";
 import SellerOffers from "../SellerOffers/SellerOffers";
 import "./card.css";
 
 interface CardProps {
   sneaker: Sneaker;
-  loadPrices?: boolean;
+  priceSellers: readonly SellerKey[];
 }
 
-function Card({ sneaker, loadPrices = false }: CardProps) {
+function Card({ sneaker, priceSellers }: CardProps) {
   const styleID = sneaker.styleID;
-  const sellers: SellerKey[] = ["goat", "flightClub", "stadiumGoods", "stockX", "klekt"];
-  const prices = useQueries({
-    queries: sellers.map((seller) => ({
-      queryKey: ["sellerPrices", styleID, seller],
-      queryFn: loadPrices && styleID ? () => getSellerPrices(styleID, seller) : skipToken,
-      retry: false,
-      staleTime: 30_000,
-    })),
-  });
-  const displayed: Sneaker = {
-    ...sneaker,
-    resellLinks: loadPrices ? {} : { ...sneaker.resellLinks },
-    lowestResellPrice: { ...sneaker.lowestResellPrice },
-    resellPrices: { ...sneaker.resellPrices },
-  };
-  prices.forEach((result, index) => {
-    const seller = sellers[index];
-    const data = result.data;
-    if (!seller || !data) return;
-    const link = data.resellLinks?.[seller];
-    const lowest = data.lowestResellPrice?.[seller];
-    const sizePrices = data.resellPrices?.[seller];
-    if (link) displayed.resellLinks![seller] = link;
-    if (lowest != null) displayed.lowestResellPrice![seller] = lowest;
-    if (sizePrices) displayed.resellPrices![seller] = sizePrices;
-  });
+  const { data, pendingSellers } = useSellerPrices(styleID, priceSellers, sneaker);
   return (
     <div className="card-container--item animate-slideInFade" role="listitem" aria-label={sneaker.shoeName} tabIndex={-1}>
       <div className="card-image"><img
@@ -49,9 +24,12 @@ function Card({ sneaker, loadPrices = false }: CardProps) {
         alt={`image of ${sneaker.shoeName}`}
       /></div>
       <div className="card-heading"><span>{sneaker.brand || "SNEAKER SPOTTER"}</span><h3>{sneaker.shoeName}</h3>{sneaker.styleID && <p>{sneaker.styleID}</p>}</div>
-      <div className="card-sellers">{(!loadPrices || prices.some((result) => result.data) || prices.every((result) => !result.isFetching)) && <SellerOffers sneaker={displayed} />}{loadPrices && prices.some((result) => result.isFetching) && <p role="status">Loading seller prices…</p>}</div>
+      <div className="card-sellers">
+        <SellerOffers sneaker={data ?? sneaker} pendingSellers={pendingSellers} />
+        {pendingSellers.length > 0 && <p role="status">Loading seller prices…</p>}
+      </div>
       {sneaker.styleID && (
-        <Link className="btn compare-sizes" to={`/sneaker/${encodeURIComponent(sneaker.styleID)}`}>
+        <Link className="btn compare-sizes" to={`/sneaker/${encodeURIComponent(sneaker.styleID)}`} state={{ sneaker: data ?? sneaker }}>
           Compare sizes <span aria-hidden="true">↗</span>
         </Link>
       )}

@@ -1,44 +1,38 @@
-import axios from "axios";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { getSneakerPrices } from "../../api";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { sellerKeys } from "../../api";
 import SellerOffers from "../../components/SellerOffers/SellerOffers";
 import { DetailsSkeleton } from "../../components/Skeleton/Skeleton";
 import SizePriceTable from "../../components/SizePriceTable/SizePriceTable";
+import useSellerPrices from "../../hooks/useSellerPrices";
+import Seo from "../../seo/Seo";
+import type { Sneaker } from "../../types/sneaker";
 import { formatPrice, sellerName, validPrice } from "../../utils/sellers";
 import "../../components/Card/card.css";
 import "./details.css";
 
-function SneakerDetails({ styleID }: { styleID: string }) {
+function SneakerDetails({ styleID, preview }: { styleID: string; preview?: Sneaker }) {
   const [size, setSize] = useState("");
   const [imageIndex, setImageIndex] = useState(0);
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["sneakerPrices", styleID],
-    queryFn: () => getSneakerPrices(styleID),
-    staleTime: 60_000,
-    refetchOnMount: true,
-  });
+  const { data, pendingSellers, failedSellers, notFound, retry } = useSellerPrices(styleID, sellerKeys, preview);
+  const isLoading = pendingSellers.length > 0;
 
   const sizes = Array.from(new Set(
     Object.values(data?.resellPrices ?? {}).flatMap((prices) =>
       Object.entries(prices ?? {}).filter(([, price]) => validPrice(price)).map(([size]) => size),
     ),
   )).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
-  const failedSellers = Array.from(new Set(
-    data?.providerErrors?.filter((error) => error.operation !== "pictures").map((error) => sellerName(error.provider)),
-  ));
-  const notFound = axios.isAxiosError(error) && error.response?.status === 404;
   const images = Array.from(new Set(data?.imageLinks?.length ? data.imageLinks : data ? [data.thumbnail] : []));
 
   return (
     <section className="sneaker-details">
+      <Seo product={data} notFound={notFound} />
       <Link className="sneaker-details--back" to="/popular">← Browse popular sneakers</Link>
-      {isLoading && <DetailsSkeleton />}
-      {isError && (
+      {!data && isLoading && <DetailsSkeleton />}
+      {!data && !isLoading && (
         <div role="alert">
           <h2>{notFound ? "Product Not Found" : "Unable to load sneaker prices."}</h2>
-          {!notFound && <button onClick={() => void refetch()}>Try again</button>}
+          {!notFound && <button onClick={() => void retry()}>Try again</button>}
         </div>
       )}
       {data && (
@@ -75,9 +69,10 @@ function SneakerDetails({ styleID }: { styleID: string }) {
                   </select>
                 </label>
               )}
-              <SellerOffers sneaker={data} size={size} />
+              <SellerOffers sneaker={data} size={size} pendingSellers={pendingSellers} />
+              {isLoading && <p className="sneaker-details--notice" role="status">Loading seller prices…</p>}
               {failedSellers.length > 0 && (
-                <p className="sneaker-details--notice" role="status">Some data could not be refreshed for {failedSellers.join(", ")}. Available listings are shown.</p>
+                <p className="sneaker-details--notice" role="status">Some prices could not be refreshed for {failedSellers.map(sellerName).join(", ")}.</p>
               )}
               {data.description && (
                 <details className="sneaker-details--description" open>
@@ -87,7 +82,7 @@ function SneakerDetails({ styleID }: { styleID: string }) {
               )}
             </div>
           </div>
-          <SizePriceTable sneaker={data} sizes={sizes} selectedSize={size} onSelectSize={setSize} />
+          <SizePriceTable sneaker={data} sizes={sizes} selectedSize={size} onSelectSize={setSize} pendingSellers={pendingSellers} />
         </>
       )}
     </section>
@@ -96,5 +91,7 @@ function SneakerDetails({ styleID }: { styleID: string }) {
 
 export default function SneakerDetailsPage() {
   const { styleID } = useParams();
-  return styleID ? <SneakerDetails key={styleID} styleID={styleID} /> : null;
+  const state: { sneaker?: Sneaker } | null = useLocation().state;
+  const preview = state?.sneaker?.styleID === styleID ? state?.sneaker : undefined;
+  return styleID ? <SneakerDetails key={styleID} styleID={styleID} preview={preview} /> : null;
 }

@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { SellerKey } from "../../api";
 import type { Sneaker } from "../../types/sneaker";
 import Card from "../Card/Card";
 import "./sneakergrid.css";
 
-export default function SneakerGrid({ sneakers, loadPrices = false }: { sneakers: Sneaker[]; loadPrices?: boolean }) {
+export default function SneakerGrid({ sneakers, priceSellers }: { sneakers: Sneaker[]; priceSellers: readonly SellerKey[] }) {
   const gridRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const focusIndex = useRef<number | null>(null);
@@ -52,7 +53,7 @@ export default function SneakerGrid({ sneakers, loadPrices = false }: { sneakers
   return (
     <>
       <div className="sneaker-container" ref={gridRef} role="list" aria-label="Sneakers">
-        {sneakers.slice(0, visibleCount).map((item) => <Card key={item._id} sneaker={item} loadPrices={loadPrices} />)}
+        {sneakers.slice(0, visibleCount).map((item) => <Card key={item._id} sneaker={item} priceSellers={priceSellers} />)}
       </div>
       {visibleCount < sneakers.length && (
         <div className="catalog-more">
